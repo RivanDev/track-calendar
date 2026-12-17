@@ -101,7 +101,7 @@ footer{flex-wrap:wrap;gap:10px}#progress{order:3;width:100%}b{font-size:14px}sma
 </form>
 </dialog>
 <script>
-const PROJECT_URL = 'https://lzdwxxdohyrkbmsmrndn.supabase.co/rest/v1/'
+const PROJECT_URL = 'https://lzdwxxdohyrkbmsmrndn.supabase.co'
 const PUBLISHABLE_KEY = 'sb_publishable_ED-mMHc2-Bix_Y3TQkMm2A_dT-r6rdA'
 const online=location.protocol!=='file:'
 const $=id=>document.getElementById(id)
@@ -234,7 +234,8 @@ async function boot(){
  const lib=document.createElement('script')
  lib.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
  await new Promise((resolve,reject)=>{lib.onload=resolve;lib.onerror=reject;document.head.append(lib)})
- client=window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:false}})
+ const projectUrl=PROJECT_URL.trim().replace(/\/rest\/v1\/?$/, '')
+ client=window.supabase.createClient(projectUrl,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:false}})
  const submit=$('signin').querySelector('button')
  $('signin').onsubmit=async e=>{
   e.preventDefault()
