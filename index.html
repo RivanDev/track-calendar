@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Календарь цели</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f2f5;color:#212124;font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;min-height:100svh;display:grid;place-items:center;padding:24px}
+main,dialog{background:white;border:1px solid #0001;border-radius:20px;box-shadow:0 16px 48px #22223812,0 2px 6px #00000008;padding:30px;width:min(860px,100%)}
+header,footer,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+h1{font-size:34px;letter-spacing:-1px;margin:0;font-weight:650}
+h1 span{font-weight:300;color:#777780}
+button,input,select{font:inherit;color:inherit;background:white;border:1px solid #dddde2;border-radius:8px;padding:7px 12px;min-width:0}
+button{cursor:pointer;box-shadow:0 1px 3px #0001;font-size:14px}
+button:hover{background:#f4f4f7}
+button:active{transform:scale(.97)}
+nav{gap:4px}
+nav button{height:34px;display:grid;place-items:center}
+svg{display:block;width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#grid{display:grid;grid-template-columns:repeat(7,1fr);margin:24px 0}
+.week{text-align:right;font-size:13px;font-weight:500;padding:0 12px 9px}
+.off{color:#898990}
+.day{position:relative;height:clamp(68px,10vh,102px);border:0;border-top:1px solid #e6e6ea;border-radius:0;box-shadow:none;padding:0;background:transparent;font-size:17px}
+.day:not(:nth-child(7n)){border-right:1px solid #ededf0}
+.day.off{background:#fafafb}
+.day:hover{background:#f5f5f8}
+.day.out{color:#bcbcc3}
+.day span{position:absolute;top:5px;right:5px;display:grid;place-items:center;width:32px;height:32px;border-radius:100%}
+.today span,.primary{background:#ea3b36;color:white;border-color:transparent}
+.primary:hover{background:#d8302b}
+.day.end{background:#fff0ee;color:#d92c27;box-shadow:inset 0 0 0 1px #ffada7;border-radius:7px}
+.end svg{position:absolute;bottom:10px;left:10px;width:21px;height:21px}
+.mark:after,.mark:before{content:"";position:absolute;background:#ed413a;width:48%;height:4px;border-radius:100px;left:26%;top:54%;transform:rotate(-44deg);pointer-events:none}
+.mark:after{transform:rotate(46deg)}
+footer{gap:20px}
+#goal{display:flex;text-align:left;align-items:center;gap:12px;border:0;box-shadow:none;padding:4px}
+#goal svg{color:#e63630;width:24px;height:24px}
+b{font-size:16px;font-weight:600;display:block}
+small{display:block;font-size:13px;color:#71717a;margin-top:5px}
+#progress{width:26%}
+.track{height:6px;border-radius:8px;background:#ededf1;margin-top:8px;overflow:hidden}
+#bar{background:#ef453e;height:100%}
+dialog{width:min(380px,95vw);padding:24px;color:inherit}
+dialog::backdrop{background:#16162140}
+h2{margin:0 0 20px}
+label{display:block;margin:14px 0 6px}
+input,select{width:100%}
+form .row:last-child{justify-content:flex-end;margin-top:24px}
+#warning{color:#ba231f}
+@media(max-width:620px){
+body{padding:6px}main{padding:14px 9px}h1{font-size:21px}nav button{padding:5px;font-size:12px}
+.day{height:62px;font-size:15px}.day span{width:25px;height:25px;right:2px;top:2px}
+.end svg{width:15px;left:4px;bottom:5px}.mark:after,.mark:before{height:3px;top:60%}
+footer{flex-wrap:wrap;gap:10px}#progress{order:3;width:100%}b{font-size:14px}small{font-size:12px}
+}
+</style>
+<style>
+[hidden]{display:none!important}
+#login{width:min(360px,100%);padding:24px}
+#login button{margin-top:18px;width:100%}
+#account{margin-top:18px}
+#account button{border:none;box-shadow:none;color:#666}
+#problem{color:#bb302a}
+</style>
+<main id="login" hidden>
+<form id="signin">
+<h2>Календарь цели</h2>
+<label for="user">Логин</label><input id="user" autocomplete="username" autocapitalize="none" required>
+<label for="password">Пароль</label><input id="password" type="password" autocomplete="current-password" required>
+<button class="primary" disabled>Войти</button>
+<small role="alert" id="problem"></small>
+</form>
+</main>
+<main id="calendar" hidden>
+<header><h1 id="month"></h1>
+<nav>
+<button id="prev" aria-label="Предыдущий месяц"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+<button id="now">Сегодня</button>
+<button id="next" aria-label="Следующий месяц"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</nav></header>
+<div id="grid"></div>
+<footer>
+<button id="goal" title="Перейти к дате цели">
+<svg viewBox="0 0 24 24"><path d="M4 22V3c6-5 10 5 16 0v12c-6 5-10-5-16 0"/></svg>
+<span><b id="remaining"></b><small id="deadline"></small></span></button>
+<div id="progress"><small id="count"></small><div class="track"><div id="bar"></div></div></div>
+<button id="edit">Изменить цель</button>
+</footer>
+<div id="account" class="row" hidden><small id="status"></small><button id="logout">Выйти</button></div>
+<small id="warning"></small>
+</main>
+<dialog id="settings">
+<form id="form">
+<h2>Цель</h2>
+<label for="start">Дата начала</label>
+<input type="date" id="start" min="1900-01-01" max="9998-12-31" required>
+<label for="period">Срок</label>
+<div class="row"><input type="number" id="period" required min="1" max="3650"><select id="unit" aria-label="Единица времени"><option value="7">Недель</option><option value="1">Дней</option></select></div>
+<small id="preview"></small>
+<div class="row"><button type="button" id="cancel">Отмена</button><button class="primary">Сохранить</button></div>
+</form>
+</dialog>
+<script>
+const PROJECT_URL = 'https://lzdwxxdohyrkbmsmrndn.supabase.co/rest/v1/'
+const PUBLISHABLE_KEY = 'sb_publishable_ED-mMHc2-Bix_Y3TQkMm2A_dT-r6rdA'
+const online=location.protocol!=='file:'
+const $=id=>document.getElementById(id)
+const day=86400000, key='track-calendar-v1'
+function today(){
+ const d=new Date()
+ return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/day
+}
+const date=n=>new Date(n*day)
+const format=n=>date(n).toLocaleDateString('ru-RU',{day:'numeric',month:'long',year:'numeric',timeZone:'UTC'})
+const first=(n,offset=0)=>Date.UTC(date(n).getUTCFullYear(),date(n).getUTCMonth()+offset,1)/day
+let current=today(), view=first(current)
+let state={start:current,period:4,unit:7,marks:[]}
+function warn(){$('warning').textContent='Хранилище недоступно. Изменения могут потеряться после закрытия.'}
+function save(){
+ try{localStorage.setItem(key,JSON.stringify(state))}catch{warn()}
+}
+if(!online)try{state=JSON.parse(localStorage.getItem(key))||state;save()}catch{warn()}
+const finish=()=>state.start+state.period*state.unit
+function days(n){
+ const last=n%10
+ return n+' '+(n%100>=11&&n%100<=14?'дней':last===1?'день':last>=2&&last<=4?'дня':'дней')
+}
+function render(){
+ const name=date(view).toLocaleString('ru',{month:'long',timeZone:'UTC'})
+ $('month').innerHTML=name[0].toUpperCase()+name.slice(1)+' <span>'+date(view).getUTCFullYear()+'</span>'
+ const grid=$('grid'), end=finish()
+ grid.replaceChildren()
+ ;['Пн','Вт','Ср','Чт','Пт','Сб','Вс'].forEach((w,i)=>{
+  const el=document.createElement('div')
+  el.textContent=w;el.className='week'+(i>4?' off':'');grid.append(el)
+ })
+ const begin=view-(date(view).getUTCDay()+6)%7
+ const limit=first(view,1)
+ for(let n=begin;n<limit||(n-begin)%7;n++){
+  const el=document.createElement('button')
+  el.className='day'
+  if((n-begin)%7>=5)el.classList.add('off')
+  if(n<view||n>=limit)el.classList.add('out')
+  if(n===current)el.classList.add('today')
+  el.innerHTML='<span>'+date(n).getUTCDate()+'</span>'
+  if(n===end){el.classList.add('end');el.append($('goal').querySelector('svg').cloneNode(true))}
+  el.classList.toggle('mark',state.marks.includes(n))
+  el.setAttribute('aria-pressed',state.marks.includes(n))
+  el.setAttribute('aria-label',format(n)+(n===end?', цель':''))
+  el.onclick=()=>{
+   if(online)return sync(null,n,!state.marks.includes(n))
+   state.marks=state.marks.includes(n)?state.marks.filter(x=>x!==n):[...state.marks,n]
+   save();render();grid.children[7+n-begin].focus({preventScroll:true})
+  }
+  grid.append(el)
+ }
+ $('remaining').textContent=end>current?'До цели '+days(end-current):end===current?'Сегодня финиш':'Срок завершён'
+ $('deadline').textContent=format(end)
+ const total=end-state.start
+ const marked=state.marks.filter(x=>x>=state.start&&x<end).length
+ $('count').textContent='Отмечено '+marked+' из '+total
+ $('bar').style.width=100*marked/total+'%'
+}
+function show(n){view=first(n);render()}
+$('prev').onclick=()=>show(first(view,-1))
+$('next').onclick=()=>show(first(view,1))
+$('now').onclick=()=>show(today())
+$('goal').onclick=()=>show(finish())
+const start=$('start'),period=$('period'),unit=$('unit')
+function preview(){
+ const n=start.valueAsNumber/day+period.valueAsNumber*unit.value
+ $('preview').textContent=Number.isFinite(n)?'Финиш '+format(n)+'. Отметки сохранятся.':''
+}
+$('edit').onclick=()=>{
+ start.valueAsNumber=state.start*day;period.value=state.period;unit.value=state.unit
+ preview();$('settings').showModal()
+}
+$('form').oninput=preview
+$('cancel').onclick=()=>$('settings').close()
+$('form').onsubmit=e=>{
+ e.preventDefault()
+ const goal={start:start.valueAsNumber/day,period:+period.value,unit:+unit.value}
+ if(online)return void sync(goal)
+ Object.assign(state,goal)
+ save();$('settings').close();show(finish())
+}
+setInterval(()=>{if(current!==today()){current=today();render()}},30000)
+let client,uid,revision=0,saving=false
+function message(text){
+ $('status').textContent=text
+ $('problem').textContent=text
+}
+async function sync(goal=null,n=null,marked=null){
+ if(!uid||saving)return
+ const write=goal!==null||n!==null
+ const id=++revision
+ if(write){
+  saving=true
+  $('grid').inert=true
+  $('form').querySelector('.primary').disabled=true
+  message('Сохранение…')
+ }
+ try{
+  const {data,error}=await client.rpc('calendar_sync',{
+   initial_goal:{start:today(),period:4,unit:7},new_goal:goal,day_no:n,marked
+  }).abortSignal(AbortSignal.timeout(15000))
+  if(id!==revision)return
+  if(error||!data)throw error
+  const changed=JSON.stringify(data)!==JSON.stringify(state)
+  state=data
+  if(goal){$('settings').close();show(finish())}
+  else if(changed||$('calendar').hidden)render()
+  $('calendar').hidden=false
+  $('login').hidden=true
+  message('Синхронизировано')
+ }catch{
+  if(id!==revision)return
+  message('Ошибка синхронизации. Проверьте сеть и настройку базы.')
+  if(write)alert('Сохранение не подтверждено. Проверьте данные после восстановления связи.')
+ }finally{
+  if(write){
+   saving=false
+   $('grid').inert=false
+   $('form').querySelector('.primary').disabled=false
+  }
+ }
+}
+async function boot(){
+ $('login').hidden=false
+ if(!PROJECT_URL||!PUBLISHABLE_KEY.startsWith('sb_publishable_')){
+  message('Укажите PROJECT_URL и PUBLISHABLE_KEY в index.html.')
+  return
+ }
+ const lib=document.createElement('script')
+ lib.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js'
+ await new Promise((resolve,reject)=>{lib.onload=resolve;lib.onerror=reject;document.head.append(lib)})
+ client=window.supabase.createClient(PROJECT_URL,PUBLISHABLE_KEY,{auth:{detectSessionInUrl:false}})
+ const submit=$('signin').querySelector('button')
+ $('signin').onsubmit=async e=>{
+  e.preventDefault()
+  submit.disabled=true
+  try{
+   const name=$('user').value.trim().toLowerCase()
+   const {data,error}=await client.auth.signInWithPassword({
+    email:name.includes('@')?name:name+'@example.com',password:$('password').value
+   })
+   if(error)throw error
+   $('password').value=''
+   uid=data.user.id
+   await sync()
+  }catch{message('Не удалось войти. Проверьте логин, пароль и подключение.')}
+  finally{submit.disabled=false}
+ }
+ $('logout').onclick=async()=>{
+  const {error}=await client.auth.signOut({scope:'local'})
+  if(error)message('Не удалось выйти. Повторите попытку.')
+ }
+ client.auth.onAuthStateChange((event,session)=>{
+  if(event==='SIGNED_OUT'||(uid&&session&&session.user.id!==uid))location.reload()
+ })
+ $('account').hidden=false
+ const {data}=await client.auth.getSession()
+ uid=data.session?.user.id
+ if(uid)await sync()
+ submit.disabled=false
+ setInterval(()=>{if(!document.hidden)sync()},15000)
+ window.addEventListener('focus',()=>sync())
+}
+if(online)boot().catch(()=>message('Не удалось подключить Supabase. Проверьте настройки и сеть.'))
+else{$('calendar').hidden=false;render()}
+</script>
+</html>
